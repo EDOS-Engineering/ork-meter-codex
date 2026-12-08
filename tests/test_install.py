@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -41,6 +42,36 @@ def plant(home, version, body=FAKE_BOOTSTRAP):
     scripts.mkdir(parents=True)
     (scripts / "ork_codex.py").write_text(body)
     return scripts
+
+
+REPORTS_ENVIRONMENT = """import json, os, sys
+with open(os.path.join(os.path.dirname(__file__), "ran.json"), "w") as out:
+    json.dump({"argv": sys.argv[1:], "environment": os.environ.get("ORK_TEST_ENVIRONMENT")}, out)
+"""
+
+# What Codex prints, and exits 1, when any one marketplace in config.toml does not load.
+FAILING_CODEX = """#!/bin/sh
+echo "$*" >> "$CODEX_HOME/codex-calls.txt"
+echo "Error: failed to load marketplace(s):" >&2
+echo "- \\`other\\` at /nowhere: marketplace root does not contain a supported manifest" >&2
+exit 1
+"""
+
+
+def snapshot(home, version):
+    """The marketplace snapshot where Codex keeps it, pinning `version`."""
+    root = home / ".tmp" / "marketplaces" / "edos-codex"
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "release.json").write_text(json.dumps({"version": version}))
+    return root
+
+
+def failing_codex(home):
+    fake = home / "fake-bin"
+    fake.mkdir()
+    (fake / "codex").write_text(FAILING_CODEX)
+    (fake / "codex").chmod(0o755)
+    return fake
 
 
 def run_launcher(launcher, home, path):
@@ -96,6 +127,70 @@ class Launcher(unittest.TestCase):
                 result = run_launcher(launcher, home, f"{fake}:/usr/bin:/bin")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual([v for v, d in dirs.items() if (d / "ran.json").exists()], [expected])
+
+    @unittest.skipIf(os.name == "nt", "the stand-in codex is a shell script")
+    def test_another_marketplace_that_does_not_load_cannot_hide_the_pin(self):
+        # Codex has replaced the cached 0.1.8 with 0.1.9 and the launcher still says it last ran as
+        # 0.1.8. `codex plugin marketplace list` fails as a whole because an unrelated marketplace
+        # in config.toml points at a directory that is gone. The snapshot Codex holds still pins 0.1.9.
+        for pin, cached, expected in (("0.1.9", ("0.1.9",), "0.1.9"), ("0.1.3", ("0.1.3", "0.1.10"), "0.1.3")):
+            with self.subTest(pin=pin), tempfile.TemporaryDirectory() as temp:
+                home = Path(temp)
+                dirs = {v: plant(home, v) for v in cached}
+                launcher = self.write(home, "0.1.8")
+                snapshot(home, pin)
+                fake = failing_codex(home)
+                result = run_launcher(launcher, home, f"{fake}:/usr/bin:/bin")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([v for v, d in dirs.items() if (d / "ran.json").exists()], [expected])
+                self.assertFalse((home / "codex-calls.txt").exists(), "the snapshot is read without asking Codex")
+
+    @unittest.skipIf(os.name == "nt", "the stand-in codex is a shell script")
+    def test_a_pin_that_cannot_be_run_is_reported_as_what_it_is(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            newer = plant(home, "0.1.9")
+            launcher = self.write(home, "0.1.8")
+            fake = failing_codex(home)  # No snapshot either: the pin is unknown.
+            result = run_launcher(launcher, home, f"{fake}:/usr/bin:/bin")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((newer / "ran.json").exists(), "an unpinned cached release is never run")
+            self.assertNotIn("is not installed", result.stderr)
+            for said in ("holds Ork Meter for Codex 0.1.9", "not release 0.1.8", "pin could not be read",
+                         "`codex plugin marketplace list` failed", "`other` at /nowhere",
+                         "codex plugin marketplace upgrade edos-codex && codex plugin add ork-meter-codex@edos-codex"):
+                self.assertIn(said, result.stderr)
+            snapshot(home, "0.1.7")  # Pinned by the marketplace, and Codex has not cached it.
+            result = run_launcher(launcher, home, NO_CODEX)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("not release 0.1.7, which the marketplace pins,", result.stderr)
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            launcher = self.write(home, "0.1.8")
+            result = run_launcher(launcher, home, NO_CODEX)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("is not installed in", result.stderr)
+
+    @unittest.skipIf(os.name == "nt", "the stand-in environment interpreter is a shell script")
+    def test_the_package_setup_installed_runs_in_the_release_environment(self):
+        # Setup replaces the bootstrap in Codex's cache with the package itself (no release.json
+        # beside it). That needs its dependencies, which the launcher's own Python does not have.
+        for bootstrap, expected in ((False, "release-environment"), (True, None)):
+            with self.subTest(bootstrap=bootstrap), tempfile.TemporaryDirectory() as temp:
+                home = Path(temp)
+                scripts = plant(home, "0.1.9", REPORTS_ENVIRONMENT)
+                if bootstrap:
+                    (scripts.parent / "release.json").write_text(json.dumps({"version": "0.1.9"}))
+                python = home / "ork-meter-codex/package/0.1.9/venv/bin/python"
+                python.parent.mkdir(parents=True)
+                python.write_text(f"#!/bin/sh\nORK_TEST_ENVIRONMENT=release-environment exec {shlex.quote(sys.executable)} \"$@\"\n")
+                python.chmod(0o755)
+                launcher = self.write(home, "0.1.9")
+                result = run_launcher(launcher, home, NO_CODEX)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                ran = json.loads((scripts / "ran.json").read_text())
+                self.assertEqual(ran["argv"], ["setup", "--x"])
+                self.assertEqual(ran["environment"], expected)
 
     def test_launcher_without_an_installed_plugin_says_how_to_add_it(self):
         with tempfile.TemporaryDirectory() as temp:

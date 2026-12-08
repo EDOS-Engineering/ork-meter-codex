@@ -235,7 +235,12 @@ Safe to delete; the next plugin command writes it again.
 It follows the release pin, never the highest version in the cache, so a
 rollback of the public release.json takes effect: release.json in the
 marketplace snapshot Codex holds, then the version the plugin last ran as.
-(`codex plugin list` is no pin: it reports the highest cached version.)\"\"\"
+(`codex plugin list` is no pin: it reports the highest cached version.)
+
+The snapshot is read where Codex keeps it, without asking Codex, because
+`codex plugin marketplace list` fails as a whole when any other marketplace
+in config.toml does not load. Codex is asked only when no snapshot is there
+(a marketplace added from a local directory).\"\"\"
 import json
 import os
 from pathlib import Path
@@ -246,41 +251,95 @@ import sys
 HOME = Path({home!r})
 PIN = {pin!r}
 MARKETPLACE = "edos-codex"
+CACHE = HOME / "plugins" / "cache" / MARKETPLACE / "ork-meter-codex"
+ADD = "codex plugin add ork-meter-codex@" + MARKETPLACE
+notes = []
 
 
-def pinned_version():
+def release_version(root):
+    try:
+        version = json.loads((Path(root) / "release.json").read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+    return version if isinstance(version, str) and version else None
+
+
+def listed_root():
+    \"\"\"The marketplace root Codex reports, or None.\"\"\"
     codex = shutil.which("codex")
     if codex is None:
         return None
     try:
-        result = subprocess.run([codex, "plugin", "marketplace", "list", "--json"], capture_output=True, text=True,
-                                timeout=30, env=dict(os.environ, CODEX_HOME=str(HOME)))
+        result = subprocess.run([codex, "plugin", "marketplace", "list", "--json"], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, timeout=30, env=dict(os.environ, CODEX_HOME=str(HOME)))
         if result.returncode:
+            reason = [line.strip() for line in result.stderr.splitlines() if line.strip()][:2]
+            notes.append("`codex plugin marketplace list` failed" + (": " + " ".join(reason)[:300] if reason else ""))
             return None
         for marketplace in json.loads(result.stdout).get("marketplaces", []):
             if marketplace.get("name") == MARKETPLACE:
-                release = Path(marketplace["root"]) / "release.json"
-                return json.loads(release.read_text(encoding="utf-8")).get("version")
+                return marketplace["root"]
     except (OSError, ValueError, AttributeError, KeyError, TypeError, subprocess.SubprocessError):
-        pass
+        notes.append("`codex plugin marketplace list` gave no usable answer")
     return None
+
+
+def pinned_version():
+    version = release_version(HOME / ".tmp" / "marketplaces" / MARKETPLACE)
+    if version is None:
+        root = listed_root()
+        version = release_version(root) if root else None
+    return version
 
 
 def script_for(version):
     if not isinstance(version, str) or not version or Path(version).name != version:
         return None
-    path = HOME / "plugins" / "cache" / "edos-codex" / "ork-meter-codex" / version / "scripts" / "ork_codex.py"
+    path = CACHE / version / "scripts" / "ork_codex.py"
     return path if path.is_file() else None
 
 
-script = script_for(pinned_version()) or script_for(PIN)
+def python_for(script):
+    \"\"\"The interpreter to run `script` with. The bootstrap (release.json beside
+    it) starts on any Python and finds a supported one itself. Setup replaces
+    it in Codex's cache with the package, which needs its dependencies: they
+    are in the release's own environment, not in this launcher's Python.\"\"\"
+    root = script.parents[1]
+    if not (root / "release.json").is_file():
+        python = (HOME / "ork-meter-codex" / "package" / root.name / "venv" /
+                  ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
+        if python.is_file():
+            return str(python)
+    return sys.executable
+
+
+def unavailable(pin):
+    \"\"\"Say what is there and what is missing, never just "not installed".\"\"\"
+    try:
+        cached = sorted(entry.name for entry in CACHE.iterdir() if (entry / "scripts" / "ork_codex.py").is_file())
+    except OSError:
+        cached = []
+    if cached:
+        wanted = ("release " + pin + ", which the marketplace pins," if pin else
+                  "release " + PIN + ", the last one that ran here (the marketplace pin could not be read),")
+        text = ("Codex's plugin cache in " + str(HOME) + " holds Ork Meter for Codex " + ", ".join(cached) + " but not " +
+                wanted + " and this command follows the pin, never just the newest cached release. "
+                "Run: codex plugin marketplace upgrade " + MARKETPLACE + " && " + ADD)
+    else:
+        text = "Ork Meter for Codex is not installed in " + str(HOME) + "; run: " + ADD
+    return "ork-codex: " + text + "".join(" (" + note + ")" for note in notes)
+
+
+pin = pinned_version()
+script = script_for(pin) or script_for(PIN)
 if script is None:
-    sys.exit("ork-codex: Ork Meter for Codex is not installed in " + str(HOME) + "; run: codex plugin add ork-meter-codex@edos-codex")
+    sys.exit(unavailable(pin))
 os.environ["CODEX_HOME"] = str(HOME)
-argv = [sys.executable, "-I", "-B", str(script), *sys.argv[1:]]
+python = python_for(script)
+argv = [python, "-I", "-B", str(script), *sys.argv[1:]]
 if os.name == "nt":
     sys.exit(subprocess.run(argv).returncode)
-os.execv(sys.executable, argv)
+os.execv(python, argv)
 """
 LAUNCHER_SH = """#!/bin/sh
 # Ork Meter for Codex: run the pinned release. Written by the installed plugin; safe to delete.

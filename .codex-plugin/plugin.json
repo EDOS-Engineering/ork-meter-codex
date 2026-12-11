@@ -1,14 +1,14 @@
 {
   "name": "ork-meter-codex",
-  "version": "0.1.10",
-  "description": "Recoverable token optimizations and Ork Meter usage tracking for Codex.",
+  "version": "0.1.11",
+  "description": "Token savings and Ork Meter usage tracking for Codex.",
   "author": {
     "name": "EDOS Engineering"
   },
   "license": "LicenseRef-EDOS-Proprietary",
   "interface": {
     "displayName": "Ork Meter for Codex",
-    "shortDescription": "Compact outputs and track token usage",
+    "shortDescription": "Save tokens and track token usage",
     "developerName": "EDOS Engineering",
     "category": "Developer Tools",
     "capabilities": [

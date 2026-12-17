@@ -8,7 +8,7 @@ Python package and a reviewed helper binary, both served from
 `https://orkmeter.com/releases/codex/`, and `release.json` here pins the one
 version you get, by SHA-256.
 
-Current release: **0.1.11**.
+Current release: **0.1.12**.
 
 ## Install
 
@@ -49,14 +49,14 @@ On Windows it is `ork-codex.cmd` in the same folder. The same command takes
 ```sh
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
-python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.11/scripts/ork_codex.py" setup
+python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.12/scripts/ork_codex.py" setup
 ```
 
 ```powershell
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
-py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.11\scripts\ork_codex.py" setup
+py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.12\scripts\ork_codex.py" setup
 ```
 
 </details>
@@ -69,7 +69,7 @@ none is installed it says so and names the one install command for your
 system. The first run downloads the
 `ork-meter-codex` wheel over HTTPS, refuses it unless its SHA-256 equals the
 digest in `release.json`, creates a private virtual environment under
-`$CODEX_HOME/ork-meter-codex/package/0.1.11/`, installs the wheel and its
+`$CODEX_HOME/ork-meter-codex/package/0.1.12/`, installs the wheel and its
 dependencies (`tiktoken`, `keyring`, `aiohttp`, `tomlkit`) from PyPI with
 pip, and then runs the installed `ork-codex` command. Every later run verifies that record and
 runs the command. Setup then downloads the Ork Meter helper for your
@@ -111,9 +111,16 @@ full statement is at <https://orkmeter.com/privacy>.
 
 A new release is a new `release.json` and a new commit here. Codex fetching
 it does not finish the update: the hooks, the capture receiver and the helper
-keep running the release that setup last installed. Run the installer above
-again, or `ork-codex setup`; either installs the new version beside the old
-one and moves them over, keeping your existing connection.
+keep running the release that was active. Run the installer above again, or
+`ork-codex upgrade`; either installs the new version beside the old one and
+moves them over, keeping your connection. `ork-codex upgrade` needs no
+terminal and no new browser approval, and leaves your Codex settings as they
+are. If it cannot finish, the earlier release keeps running.
+
+Until then every `ork-codex` command says that the new version is downloaded
+but not active, and `ork-codex capture status` shows `active_release`, the
+release of the hooks, when Codex last ran them, and the `next_step` if
+something is left to do.
 
 Then approve the hooks in Codex: run `/hooks` and trust the entries whose
 command ends in `# Ork automatic output filtering`. This is needed again after
@@ -143,6 +150,36 @@ Every optimization is now on from install, including for existing installs,
 unless you turned one off yourself. Your savings now also show the cache
 re-reads they avoided, a minimum. Update the same way, then approve the hooks
 in `/hooks`.
+
+**0.1.12: scripts finish again, and savings figures are lower but true.**
+Current Codex models often run commands from a small script. Earlier versions
+could end such a script early, with Codex showing "Script failed", and could
+count tokens as saved that the model would never have received. 0.1.12 fixes
+both: your scripts run to the end, and a saving is counted only for output the
+model would really have received. Expect the savings recorded from now on to be
+lower than before; they are the true figures.
+
+Codex can still show "Script failed" where the plugin saved tokens on the last
+command of a script. By then the whole script has run, and the first lines of
+the output state the command's real exit code.
+
+Also in 0.1.12:
+
+- `ork-codex upgrade` makes a downloaded release the active one and keeps your
+  connection and settings. Before, a new release could be downloaded and never
+  used, and nothing said so.
+- Your connection to Ork Meter renews itself while usage capture runs. Before,
+  it ended after about 30 days and you had to connect again.
+
+To update, run the installer above again. If Codex has already downloaded
+0.1.12, this is enough:
+
+```sh
+"${CODEX_HOME:-$HOME/.codex}/ork-meter-codex/bin/ork-codex" upgrade
+```
+
+Then approve the hooks in `/hooks`; this update needs it too. Until you do, no
+tokens are saved. Restart Codex sessions that were already open.
 
 ## Support
 

@@ -8,7 +8,7 @@ Python package and a reviewed helper binary, both served from
 `https://orkmeter.com/releases/codex/`, and `release.json` here pins the one
 version you get, by SHA-256.
 
-Current release: **0.1.12**.
+Current release: **0.1.13**.
 
 ## Install
 
@@ -49,14 +49,14 @@ On Windows it is `ork-codex.cmd` in the same folder. The same command takes
 ```sh
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
-python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.12/scripts/ork_codex.py" setup
+python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.13/scripts/ork_codex.py" setup
 ```
 
 ```powershell
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
-py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.12\scripts\ork_codex.py" setup
+py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.13\scripts\ork_codex.py" setup
 ```
 
 </details>
@@ -69,7 +69,7 @@ none is installed it says so and names the one install command for your
 system. The first run downloads the
 `ork-meter-codex` wheel over HTTPS, refuses it unless its SHA-256 equals the
 digest in `release.json`, creates a private virtual environment under
-`$CODEX_HOME/ork-meter-codex/package/0.1.12/`, installs the wheel and its
+`$CODEX_HOME/ork-meter-codex/package/0.1.13/`, installs the wheel and its
 dependencies (`tiktoken`, `keyring`, `aiohttp`, `tomlkit`) from PyPI with
 pip, and then runs the installed `ork-codex` command. Every later run verifies that record and
 runs the command. Setup then downloads the Ork Meter helper for your
@@ -89,8 +89,31 @@ a per-user startup entry on Windows. If Codex already sends telemetry
 elsewhere, setup stops and asks before replacing it. Restart Codex sessions
 or the Codex app that were already open.
 
+### More than one server
+
+You can connect this computer to up to 8 Ork Meter servers at once, for example
+orkmeter.com and your company's Ork Meter Enterprise:
+
+```sh
+ork-codex connect https://enterprise.example.com
+```
+
+Each server gets the same token counts and tokens saved from then on, and one
+that is slow or offline does not hold up the others: it gets what it missed
+when it is back, up to 7 days later. `ork-codex status` shows each connection
+with its last delivery. `ork-codex disconnect https://enterprise.example.com`
+removes that one and keeps the rest.
+
+If your company's Ork Meter Enterprise is connected, its settings decide how
+tokens are saved. Administrators can limit which servers a computer may send
+to with `ORK_METER_PLUGIN_ORIGIN` in Codex's managed configuration. What is
+recorded while a server is not allowed is never sent to it.
+
+### Disconnect
+
 `ork-codex disconnect` stops and removes the receiver and puts back the
-`[otel]` settings you had before, leaving everything else as it is. To revoke
+`[otel]` settings you had before, leaving everything else as it is. With several
+connections, name the server, or use `--all`. To revoke
 the connection itself, use Connected plugins at <https://orkmeter.com/pair>.
 
 ## What leaves your machine
@@ -113,7 +136,7 @@ A new release is a new `release.json` and a new commit here. Codex fetching
 it does not finish the update: the hooks, the capture receiver and the helper
 keep running the release that was active. Run the installer above again, or
 `ork-codex upgrade`; either installs the new version beside the old one and
-moves them over, keeping your connection. `ork-codex upgrade` needs no
+moves them over, keeping every connection. `ork-codex upgrade` needs no
 terminal and no new browser approval, and leaves your Codex settings as they
 are. If it cannot finish, the earlier release keeps running.
 
@@ -180,6 +203,23 @@ To update, run the installer above again. If Codex has already downloaded
 
 Then approve the hooks in `/hooks`; this update needs it too. Until you do, no
 tokens are saved. Restart Codex sessions that were already open.
+
+**0.1.13: several Ork Meter servers at once.** One computer can now send its
+usage and tokens saved to orkmeter.com and to your company's Ork Meter
+Enterprise at the same time. Your current connection stays as it is. To add a
+server, with its address:
+
+```sh
+"${CODEX_HOME:-$HOME/.codex}/ork-meter-codex/bin/ork-codex" connect https://enterprise.example.com
+```
+
+`status` shows each server with its last delivery, and `disconnect` with an
+address removes one. A server you add gets what is recorded from then on. See
+"More than one server" above.
+
+Update as for 0.1.12, then approve the hooks in `/hooks`; this update needs it
+too. Until you do, no tokens are saved. Restart Codex sessions that were
+already open.
 
 ## Support
 

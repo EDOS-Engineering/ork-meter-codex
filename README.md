@@ -8,7 +8,7 @@ Python package and a reviewed helper binary, both served from
 `https://orkmeter.com/releases/codex/`, and `release.json` here pins the one
 version you get, by SHA-256.
 
-Current release: **0.1.13**.
+Current release: **0.1.14**.
 
 ## Install
 
@@ -49,14 +49,14 @@ On Windows it is `ork-codex.cmd` in the same folder. The same command takes
 ```sh
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
-python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.13/scripts/ork_codex.py" setup
+python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.14/scripts/ork_codex.py" setup
 ```
 
 ```powershell
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
-py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.13\scripts\ork_codex.py" setup
+py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.14\scripts\ork_codex.py" setup
 ```
 
 </details>
@@ -69,7 +69,7 @@ none is installed it says so and names the one install command for your
 system. The first run downloads the
 `ork-meter-codex` wheel over HTTPS, refuses it unless its SHA-256 equals the
 digest in `release.json`, creates a private virtual environment under
-`$CODEX_HOME/ork-meter-codex/package/0.1.13/`, installs the wheel and its
+`$CODEX_HOME/ork-meter-codex/package/0.1.14/`, installs the wheel and its
 dependencies (`tiktoken`, `keyring`, `aiohttp`, `tomlkit`) from PyPI with
 pip, and then runs the installed `ork-codex` command. Every later run verifies that record and
 runs the command. Setup then downloads the Ork Meter helper for your
@@ -145,12 +145,19 @@ but not active, and `ork-codex capture status` shows `active_release`, the
 release of the hooks, when Codex last ran them, and the `next_step` if
 something is left to do.
 
-Then approve the hooks in Codex: run `/hooks` and trust the entries whose
-command ends in `# Ork automatic output filtering`. This is needed again after
-every update, because each release installs its own hook code, and until you
-approve them Codex does not run them: no tokens are saved and no savings are
-recorded or sent.
-Setup says when this is due. Usage capture is not affected.
+Approve the hooks in Codex once: run `/hooks` and trust the entries whose
+command ends in `# Ork automatic output filtering`. Until you approve them
+Codex does not run them: no tokens are saved and no savings are recorded or
+sent. Usage capture is not affected. Updates keep your approval, because the
+hook commands are the same in every release.
+
+Versions up to 0.1.13 wrote their own paths into the hook commands, so every
+update ended the approval and the hooks stopped until `/hooks` was opened
+again, with nothing said. The update from one of those versions changes the
+commands one last time and needs one more approval; `ork-codex upgrade` says
+so. If Codex is then used without the hooks, `ork-codex status` starts with
+`"optimizations": "Ork Meter optimizations are OFF. ..."` and every
+`ork-codex` command prints that line.
 
 **Savings were not sent before 0.1.9.** Versions 0.1.8 and earlier had a
 defect: the plugin recorded its savings on your computer but never
@@ -220,6 +227,18 @@ address removes one. A server you add gets what is recorded from then on. See
 Update as for 0.1.12, then approve the hooks in `/hooks`; this update needs it
 too. Until you do, no tokens are saved. Restart Codex sessions that were
 already open.
+
+**0.1.14: approve the hooks once, and updates keep it.** Before 0.1.14 every
+update ended your approval of the Ork Meter hooks, and Codex saved no tokens
+until you approved them again, with nothing to tell you so.
+
+After updating to 0.1.14, run `/hooks` in Codex once and trust the four Ork
+Meter entries, whose commands end in `# Ork automatic output filtering`. This
+is the last time: later updates keep that approval. If Codex is used while the
+hooks are not running, `ork-codex status` and `ork-codex doctor` now say
+"Ork Meter optimizations are OFF".
+
+Update as for 0.1.12, then restart Codex sessions that were already open.
 
 ## Support
 

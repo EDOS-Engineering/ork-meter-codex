@@ -1,7 +1,7 @@
 {
-  "version": "0.1.17",
-  "wheel": "ork_meter_codex-0.1.17-py3-none-any.whl",
-  "sha256": "16e73e361ef321f88885a9c23433a96276c60ed91311b58f3e9d494ee8d39d6a",
+  "version": "0.1.18",
+  "wheel": "ork_meter_codex-0.1.18-py3-none-any.whl",
+  "sha256": "dbc68548b36a9a0c8f7463eb2207a8de7c7db2576d6615920ba930eb38eb5254",
   "base": "https://orkmeter.com/releases/codex/",
   "python": [
     "3.14",

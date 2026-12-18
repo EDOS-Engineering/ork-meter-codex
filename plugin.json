@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ork-meter-codex",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Save Codex tokens and see the savings and your usage in Ork Meter."
 }

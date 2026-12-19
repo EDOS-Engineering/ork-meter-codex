@@ -8,7 +8,7 @@ Python package and a reviewed helper binary, both served from
 `https://orkmeter.com/releases/codex/`, and `release.json` here pins the one
 version you get, by SHA-256.
 
-Current release: **0.1.19**.
+Current release: **0.1.20**.
 
 ## Install
 
@@ -49,14 +49,14 @@ On Windows it is `ork-codex.cmd` in the same folder. The same command takes
 ```sh
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
-python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.19/scripts/ork_codex.py" setup
+python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.20/scripts/ork_codex.py" setup
 ```
 
 ```powershell
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
-py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.19\scripts\ork_codex.py" setup
+py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.20\scripts\ork_codex.py" setup
 ```
 
 </details>
@@ -69,7 +69,7 @@ none is installed it says so and names the one install command for your
 system. The first run downloads the
 `ork-meter-codex` wheel over HTTPS, refuses it unless its SHA-256 equals the
 digest in `release.json`, creates a private virtual environment under
-`$CODEX_HOME/ork-meter-codex/package/0.1.19/`, installs the wheel and its
+`$CODEX_HOME/ork-meter-codex/package/0.1.20/`, installs the wheel and its
 dependencies (`tiktoken`, `keyring`, `aiohttp`, `tomlkit`) from PyPI with
 pip, and then runs the installed `ork-codex` command. Every later run verifies that record and
 runs the command. Setup then downloads the Ork Meter helper for your
@@ -303,6 +303,20 @@ Update as for 0.1.12, then restart Codex sessions that were already open. The
   releases counted long waits as more turns than a model really takes.
 - Updating corrects the turns already recorded on your computer the same way,
   only ever downward, and sends the corrected totals with your savings.
+
+Update as for 0.1.12, then restart Codex sessions that were already open. The
+0.1.14 hook approval still holds.
+
+**0.1.20: more savings from test runs, scripts and GitHub output.**
+
+- Test runs now save tokens for Go, pytest, Jest, Vitest, Mocha, Node's test
+  runner, Cargo and .NET, verbose or not, passing or failing. Every failure,
+  its message and the summary still reach the model.
+- Scripts the model writes inline, and GitHub CLI JSON, now save tokens too.
+- Turns saved by automatic polling now also report the tokens they would have
+  added to the conversation and read again, measured from your own session.
+- A session whose saved turns a release corrected to nothing now sends the
+  correction with your savings.
 
 Update as for 0.1.12, then restart Codex sessions that were already open. The
 0.1.14 hook approval still holds.

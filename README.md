@@ -8,7 +8,7 @@ Python package and a reviewed helper binary, both served from
 `https://orkmeter.com/releases/codex/`, and `release.json` here pins the one
 version you get, by SHA-256.
 
-Current release: **0.1.22**.
+Current release: **0.1.23**.
 
 ## Install
 
@@ -49,14 +49,14 @@ On Windows it is `ork-codex.cmd` in the same folder. The same command takes
 ```sh
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
-python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.22/scripts/ork_codex.py" setup
+python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.1.23/scripts/ork_codex.py" setup
 ```
 
 ```powershell
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
-py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.22\scripts\ork_codex.py" setup
+py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.1.23\scripts\ork_codex.py" setup
 ```
 
 </details>
@@ -69,7 +69,7 @@ none is installed it says so and names the one install command for your
 system. The first run downloads the
 `ork-meter-codex` wheel over HTTPS, refuses it unless its SHA-256 equals the
 digest in `release.json`, creates a private virtual environment under
-`$CODEX_HOME/ork-meter-codex/package/0.1.22/`, installs the wheel and its
+`$CODEX_HOME/ork-meter-codex/package/0.1.23/`, installs the wheel and its
 dependencies (`tiktoken`, `keyring`, `aiohttp`, `tomlkit`) from PyPI with
 pip, and then runs the installed `ork-codex` command. Every later run verifies that record and
 runs the command. Setup then downloads the Ork Meter helper for your
@@ -334,6 +334,19 @@ as the outline is at most half the size. The full output stays recoverable.
 
 Update as for 0.1.12, then restart Codex sessions that were already open. The
 0.1.14 hook approval still holds.
+
+**0.1.23: savings measured against the usage they came from.**
+
+- Your usage in Ork Meter now records whether Ork Meter could save tokens when
+  it ran: active, off by your company's policy, off on this computer, or not
+  included in your connection. The savings share no longer counts usage where
+  Ork Meter could not save anything.
+- Turning Ork Meter off in `/plugins`, or removing it, now leaves Codex's output
+  and requests exactly as Codex makes them.
+
+Update as for 0.1.12: `ork-codex upgrade` also installs the new usage helper and
+restarts usage capture with it. Then restart Codex sessions that were already
+open. The 0.1.14 hook approval still holds.
 
 ## Support
 

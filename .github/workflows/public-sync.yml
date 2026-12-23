@@ -8,6 +8,11 @@ run-name: public-sync ${{ inputs.version }}
 # the release. The pull request is opened with a GitHub App token, not
 # GITHUB_TOKEN: GitHub starts no workflow for GITHUB_TOKEN events, so a pull
 # request opened with it would get no CI.
+#
+# The App key is a secret of the production environment, not of the
+# repository, so this job runs in that environment: a run waits for a
+# reviewer's approval before it can mint the token (the same gate as
+# publish-release).
 
 on:
   workflow_dispatch:
@@ -27,6 +32,8 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # ORK_GITHUB_APP_PRIVATE_KEY_PEM is a production-environment secret.
+    environment: production
     permissions:
       contents: write
       pull-requests: write

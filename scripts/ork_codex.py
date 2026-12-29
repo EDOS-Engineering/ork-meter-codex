@@ -49,6 +49,25 @@ PYTHONS = ("3.14", "3.13", "3.12", "3.11")
 REEXEC = "ORK_CODEX_BOOTSTRAP_PYTHON"
 
 
+def console_flags(interactive=False):
+    """The bootstrap runs before the package's process helpers exist."""
+    if os.name != "nt":
+        return 0
+    if interactive:
+        import ctypes
+        if ctypes.windll.kernel32.GetConsoleProcessList((ctypes.c_ulong * 1)(), 1):
+            return 0
+    return subprocess.CREATE_NO_WINDOW
+
+
+class Environment(venv.EnvBuilder):
+    """Also keep ensurepip's interpreter hidden during Windows setup."""
+    def _call_new_python(self, context, *args, **kwargs):
+        if os.name == "nt":
+            kwargs["creationflags"] = console_flags()
+        return super()._call_new_python(context, *args, **kwargs)
+
+
 def release():
     data = json.loads((ROOT / "release.json").read_text(encoding="utf-8"))
     for key in ("version", "wheel", "sha256", "base"):
@@ -154,12 +173,12 @@ def install(data, log=print):
         raise ValueError("Install refused: the written wheel does not match release.json")
     os.replace(staging, wheel)
     environment = directory / "venv"
-    venv.EnvBuilder(with_pip=True, clear=True).create(environment)
+    Environment(with_pip=True, clear=True).create(environment)
     pip = [str(python_in(environment)), "-I", "-m", "pip", "install", "--no-input", "--disable-pip-version-check",
            "--only-binary=:all:", "--quiet", str(wheel)]
     if os.environ.get("ORK_CODEX_PIP_INDEX"):
         pip += ["--index-url", os.environ["ORK_CODEX_PIP_INDEX"]]
-    result = subprocess.run(pip, capture_output=True, text=True)
+    result = subprocess.run(pip, capture_output=True, text=True, creationflags=console_flags())
     if result.returncode != 0:
         raise ValueError("Install failed: pip could not install the wheel and its dependencies:\n" + result.stderr.strip())
     command = command_in(environment)
@@ -179,7 +198,7 @@ def probe(command):
     """The interpreter path and X.Y version that `command` runs, or None."""
     try:
         result = subprocess.run([*command, "-I", "-c", "import sys; print(sys.executable); print('%d.%d' % sys.version_info[:2])"],
-                                capture_output=True, text=True, timeout=20)
+                                capture_output=True, text=True, timeout=20, creationflags=console_flags())
     except (OSError, subprocess.SubprocessError):
         return None
     lines = result.stdout.split()
@@ -197,7 +216,8 @@ def candidates(version):
     uv = shutil.which("uv")
     if uv:
         try:
-            result = subprocess.run([uv, "python", "find", "--no-project", version], capture_output=True, text=True, timeout=60)
+            result = subprocess.run([uv, "python", "find", "--no-project", version], capture_output=True,
+                                    text=True, timeout=60, creationflags=console_flags())
         except (OSError, subprocess.SubprocessError):
             return
         if result.returncode == 0 and result.stdout.strip():
@@ -271,7 +291,8 @@ def listed_root():
         return None
     try:
         result = subprocess.run([codex, "plugin", "marketplace", "list", "--json"], stdin=subprocess.DEVNULL,
-                                capture_output=True, text=True, timeout=30, env=dict(os.environ, CODEX_HOME=str(HOME)))
+                                capture_output=True, text=True, timeout=30, env=dict(os.environ, CODEX_HOME=str(HOME)),
+                                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
         if result.returncode:
             reason = [line.strip() for line in result.stderr.splitlines() if line.strip()][:2]
             notes.append("`codex plugin marketplace list` failed" + (": " + " ".join(reason)[:300] if reason else ""))
@@ -338,7 +359,10 @@ os.environ["CODEX_HOME"] = str(HOME)
 python = python_for(script)
 argv = [python, "-I", "-B", str(script), *sys.argv[1:]]
 if os.name == "nt":
-    sys.exit(subprocess.run(argv).returncode)
+    import ctypes
+    attached = ctypes.windll.kernel32.GetConsoleProcessList((ctypes.c_ulong * 1)(), 1)
+    streams = dict() if attached else dict(stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr)
+    sys.exit(subprocess.run(argv, creationflags=0 if attached else subprocess.CREATE_NO_WINDOW, **streams).returncode)
 os.execv(python, argv)
 """
 LAUNCHER_SH = """#!/bin/sh
@@ -392,7 +416,9 @@ def write_launcher(data):
 
 def run(command, argv):
     if os.name == "nt":
-        return subprocess.run([str(command), *argv]).returncode
+        flags = console_flags(interactive=True)
+        streams = dict(stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr) if flags else {}
+        return subprocess.run([str(command), *argv], creationflags=flags, **streams).returncode
     os.execv(str(command), [str(command), *argv])
 
 

@@ -152,7 +152,8 @@ class Install(unittest.TestCase):
     def test_verified_wheel_is_installed_into_a_private_environment(self):
         calls = []
 
-        def fake_run(command, capture_output, text):
+        def fake_run(command, capture_output, text, creationflags):
+            self.assertEqual(creationflags, bootstrap.subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
             calls.append(command)
             bootstrap.command_in(Path(command[0]).parents[1]).parent.mkdir(parents=True, exist_ok=True)
             bootstrap.command_in(Path(command[0]).parents[1]).write_text("#!/bin/sh\n")

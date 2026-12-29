@@ -8,7 +8,7 @@ Python package and a reviewed helper binary, both served from
 `https://orkmeter.com/releases/codex/`, and `release.json` here pins the one
 version you get, by SHA-256.
 
-Current release: **0.2.0**.
+Current release: **0.2.1**.
 
 ## Install
 
@@ -49,14 +49,14 @@ On Windows it is `ork-codex.cmd` in the same folder. The same command takes
 ```sh
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
-python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.2.0/scripts/ork_codex.py" setup
+python3 -I -B "${CODEX_HOME:-$HOME/.codex}/plugins/cache/edos-codex/ork-meter-codex/0.2.1/scripts/ork_codex.py" setup
 ```
 
 ```powershell
 codex plugin marketplace add EDOS-Engineering/ork-meter-codex
 codex plugin add ork-meter-codex@edos-codex
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
-py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.2.0\scripts\ork_codex.py" setup
+py -I -B "$codexHome\plugins\cache\edos-codex\ork-meter-codex\0.2.1\scripts\ork_codex.py" setup
 ```
 
 </details>
@@ -69,7 +69,7 @@ none is installed it says so and names the one install command for your
 system. The first run downloads the
 `ork-meter-codex` wheel over HTTPS, refuses it unless its SHA-256 equals the
 digest in `release.json`, creates a private virtual environment under
-`$CODEX_HOME/ork-meter-codex/package/0.2.0/`, installs the wheel and its
+`$CODEX_HOME/ork-meter-codex/package/0.2.1/`, installs the wheel and its
 dependencies (`tiktoken`, `keyring`, `aiohttp`, `tomlkit`) from PyPI with
 pip, and then runs the installed `ork-codex` command. Every later run verifies that record and
 runs the command. Setup then downloads the Ork Meter helper for your
@@ -122,10 +122,10 @@ Usage metadata only: token counts, the model, the time of each response, where
 reported the plugin version and its settings, and an opaque delivery id, sent to Ork Meter
 after you pair. With plugin optimizations on, each session's savings totals
 are sent too: tokens saved and cache re-reads avoided, per day, with a SHA-256
-of the session's ID (never the ID itself). Cache re-reads avoided is a
-minimum: it counts one re-read per later prompt, not every re-read within a
-turn. The
-receiver on your computer drops everything else in
+of the session's ID (never the ID itself). The plugin estimates re-reads
+on later model calls in the same conversation, including calls within a
+turn. It also estimates the turns avoided while waiting for a command.
+The receiver on your computer drops everything else in
 Codex's telemetry before handing it on: prompts, responses, tool arguments
 and output, file contents, paths and account identifiers are never sent. The
 full statement is at <https://orkmeter.com/privacy>.
@@ -150,6 +150,12 @@ command ends in `# Ork automatic output filtering`. Until you approve them
 Codex does not run them: no tokens are saved and no savings are recorded or
 sent. Usage capture is not affected. Updates keep your approval, because the
 hook commands are the same in every release.
+
+Output filtering runs silently. Your commands and scripts receive their
+original results, including the exit code. When the local relay can match
+the result, it shortens the copy sent to the model. Otherwise the full
+output passes through. An already running relay picks up this change the
+next time it starts.
 
 Versions up to 0.1.13 wrote their own paths into the hook commands, so every
 update ended the approval and the hooks stopped until `/hooks` was opened
@@ -189,9 +195,8 @@ both: your scripts run to the end, and a saving is counted only for output the
 model would really have received. Expect the savings recorded from now on to be
 lower than before; they are the true figures.
 
-Codex can still show "Script failed" where the plugin saved tokens on the last
-command of a script. By then the whole script has run, and the first lines of
-the output state the command's real exit code.
+In 0.1.12, shortening the last command could still make Codex display
+"Script failed" even when the command succeeded.
 
 Also in 0.1.12:
 
@@ -364,6 +369,19 @@ open. The 0.1.14 hook approval still holds.
 
 Update as for 0.1.12, then restart Codex sessions that were already open. The
 0.1.14 hook approval still holds.
+
+**0.2.1 improves reporting for long commands and shortened output.**
+
+- A long build or test can save several polling turns. The plugin estimates
+  those turns from the wait and uses the session's earlier polls to estimate
+  additional input and output tokens when available.
+- Shortened results keep their exit status and recovery reference. Later
+  calls can reuse a preview even when Codex sends only the newest input.
+- `ork-codex capture status` shows savings rows still awaiting full
+  acknowledgement. The receiver retries estimates after a helper upgrade.
+
+These are estimates. The model may have behaved differently without the
+plugin. Restart existing Codex sessions after updating to use the new relay.
 
 ## Support
 
